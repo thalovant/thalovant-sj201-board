@@ -1,0 +1,29 @@
+#!/usr/bin/make -f
+# -*- makefile -*-
+
+# Uncomment this to turn on verbose mode.
+export DH_VERBOSE=1
+
+# The kernel module's own version (driver/dkms.conf), which the DKMS postinst and
+# prerm name: the package version moves with every release, the module's only when
+# the driver changes, so the two are kept apart.
+MODVERSION=$(shell sed -n 's/^PACKAGE_VERSION="\(.*\)"/\1/p' driver/dkms.conf)
+
+%:
+	dh $@ --with dkms
+
+override_dh_install:
+	dh_install -pvocalfusion-soundcard-dkms driver/Makefile usr/src/vocalfusion-soundcard-$(MODVERSION)/
+	dh_install -pvocalfusion-soundcard-dkms driver/vocalfusion-soundcard.c usr/src/vocalfusion-soundcard-$(MODVERSION)/
+	dh_install -pvocalfusion-soundcard-dkms driver/dkms.conf usr/src/vocalfusion-soundcard-$(MODVERSION)/
+	dh_install -pvocalfusion-soundcard-dkms sj201*.dts usr/src/vocalfusion-soundcard-$(MODVERSION)/overlays/
+	dh_install -pvocalfusion-soundcard-dkms build/dtbo/sj201*.dtbo usr/share/vocalfusion-soundcard/overlays/
+
+override_dh_dkms:
+	dh_dkms -V $(MODVERSION)
+
+override_dh_auto_clean:
+	$(MAKE) clean || true
+override_dh_auto_build:
+	$(MAKE) dtbos
+override_dh_auto_install:

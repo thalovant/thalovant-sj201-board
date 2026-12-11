@@ -1,0 +1,35 @@
+#!/bin/sh
+set -e
+DKMS_NAME=vocalfusion-soundcard
+DKMS_VERSION=0.0.3
+OVERLAYS="sj201.dtbo sj201-pi5.dtbo sj201-rev10-pwm-fan-overlay.dtbo"
+
+remove_overlays() {
+  for overlay_dir in /boot/firmware/overlays /boot/overlays; do
+    [ -d "$overlay_dir" ] || continue
+
+    for overlay in $OVERLAYS; do
+      rm -f "$overlay_dir/$overlay"
+    done
+  done
+}
+
+remove_module() {
+  if [ "$(dkms status -m $DKMS_NAME -v $DKMS_VERSION)" ]; then
+    dkms remove -m $DKMS_NAME -v $DKMS_VERSION --all || true
+  fi
+}
+
+case "$1" in
+  remove)
+    remove_module
+    # Only a removal takes the overlays off the boot partition. An upgrade keeps
+    # them: the new postinst replaces them, and a kernel bump whose DKMS build
+    # fails must not leave the board without its overlays at the next boot.
+    remove_overlays
+  ;;
+  upgrade|deconfigure)
+    remove_module
+  ;;
+esac
+exit 0

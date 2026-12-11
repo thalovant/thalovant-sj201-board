@@ -1,0 +1,13 @@
+Source: vocalfusion-soundcard-dkms
+Section: misc
+Priority: optional
+Maintainer: Thalovant <support@thalovant.com>
+Homepage: https://thalovant.com/
+Build-Depends: debhelper-compat (= 13), device-tree-compiler, dkms
+Rules-Requires-Root: no
+Standards-Version: 4.7.0
+
+Package: vocalfusion-soundcard-dkms
+Architecture: all
+Depends: raspberrypi-kernel-headers | linux-headers-rpi-v8, dkms (>= 1.95), ${misc:Depends}
+Description: Kernel module and overlays for SJ201 VocalFusion soundcards.

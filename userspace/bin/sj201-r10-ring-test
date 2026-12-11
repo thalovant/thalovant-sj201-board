@@ -1,0 +1,202 @@
+#!/usr/bin/env python3
+"""Basic LED ring diagnostic for an SJ201 R10 on Raspberry Pi 4."""
+
+# The PWM serializer sequence is adapted from Thalovant's SJ201 board tooling.
+
+import argparse
+from contextlib import ExitStack, contextmanager
+import fcntl
+import gc
+import mmap
+import os
+from pathlib import Path
+import signal
+import sys
+import time
+
+LED_COUNT = 12
+LEVEL = 32
+OFF = (0, 0, 0)
+COLOURS = {
+    "red": (LEVEL, 0, 0),
+    "green": (0, LEVEL, 0),
+    "blue": (0, 0, LEVEL),
+    "white": (LEVEL, LEVEL, LEVEL),
+}
+PWM_BASE = 0xFE20C000
+CM_BASE = 0xFE101000
+CM_PWMCTL = 0xA0 // 4
+CM_PWMDIV = 0xA4 // 4
+CLOCK_SOURCE_OSC = 1
+CLOCK_RUNNING = (1 << 4) | (1 << 7)
+OSCILLATOR_HZ = 54_000_000
+GPIO_FSEL1 = 1
+LED_PIN_SHIFT = (12 - 10) * 3
+GPIO_ALT0 = 4
+REG_CTL, REG_STA, REG_RNG1, REG_FIF1 = 0, 1, 4, 6
+CHANNEL_MASK = 0xFF
+ENABLE, SERIALIZER, FIFO, CLEAR_FIFO = 1, 2, 1 << 5, 1 << 6
+FULL, EMPTY, CLEAR_ERRORS = 1, 2, (1 << 2) | (1 << 3) | (1 << 4)
+WORD_BITS = 32
+RESET_SECONDS = 0.0003
+
+
+def encode_frame(frame):
+    """Pack each GRB bit as three PWM ticks, most significant bit first."""
+    payload = 0
+    bit_count = 0
+    for red, green, blue in frame:
+        for channel in (green, red, blue):
+            for bit in range(7, -1, -1):
+                payload = (payload << 3) | (0b110 if channel & (1 << bit) else 0b100)
+                bit_count += 3
+    padding = -bit_count % WORD_BITS
+    payload <<= padding
+    return [
+        (payload >> shift) & 0xFFFFFFFF
+        for shift in range(bit_count + padding - WORD_BITS, -1, -WORD_BITS)
+    ]
+
+
+@contextmanager
+def register_page(path, offset=0, writable=True):
+    access = mmap.ACCESS_WRITE if writable else mmap.ACCESS_READ
+    fd = os.open(path, (os.O_RDWR if writable else os.O_RDONLY) | os.O_SYNC)
+    try:
+        with mmap.mmap(fd, mmap.PAGESIZE, access=access, offset=offset) as mapping:
+            with memoryview(mapping).cast("I") as registers:
+                yield registers
+    finally:
+        os.close(fd)
+
+
+def clock_ready(clock):
+    control = clock[CM_PWMCTL]
+    if (control & 0xF) != CLOCK_SOURCE_OSC or (control & CLOCK_RUNNING) != CLOCK_RUNNING:
+        return False
+    divider = clock[CM_PWMDIV] & 0xFFFFFF
+    return divider != 0 and 2_300_000 <= OSCILLATOR_HZ * 4096 / divider <= 2_550_000
+
+
+def set_channel(pwm, value):
+    pwm[REG_CTL] = (pwm[REG_CTL] & ~CHANNEL_MASK) | value
+
+
+def send_once(pwm, words):
+    set_channel(pwm, SERIALIZER | FIFO | CLEAR_FIFO)
+    pwm[REG_STA] = CLEAR_ERRORS
+    pwm[REG_RNG1] = WORD_BITS
+    index = 0
+    while index < len(words) and not pwm[REG_STA] & FULL:
+        pwm[REG_FIF1] = words[index]
+        index += 1
+    set_channel(pwm, ENABLE | SERIALIZER | FIFO)
+    deadline = time.monotonic() + 0.01
+    try:
+        while index < len(words):
+            status = pwm[REG_STA]
+            if status & EMPTY or time.monotonic() >= deadline:
+                return False
+            if not status & FULL:
+                pwm[REG_FIF1] = words[index]
+                index += 1
+        while not pwm[REG_STA] & EMPTY:
+            if time.monotonic() >= deadline:
+                return False
+        time.sleep(0.00002)
+        return True
+    finally:
+        set_channel(pwm, 0)
+
+
+def send_frame(pwm, clock, frame):
+    if not clock_ready(clock):
+        raise RuntimeError("PWM clock is outside the supported rate. Check the R10 fan overlay and disable onboard analog audio.")
+    words = encode_frame(frame)
+    gc_was_enabled = gc.isenabled()
+    gc.disable()
+    try:
+        for _ in range(3):
+            sent = send_once(pwm, words)
+            time.sleep(RESET_SECONDS)
+            if sent:
+                return
+    finally:
+        if gc_was_enabled:
+            gc.enable()
+    raise RuntimeError("PWM FIFO could not send a complete frame")
+
+
+def show_pattern(pwm, clock, args):
+    if args.pattern == "off":
+        send_frame(pwm, clock, [OFF] * LED_COUNT)
+    elif args.pattern == "solid":
+        send_frame(pwm, clock, [COLOURS[args.colour]] * LED_COUNT)
+        time.sleep(2)
+    else:
+        for index in range(LED_COUNT):
+            frame = [OFF] * LED_COUNT
+            frame[index] = COLOURS[args.colour]
+            send_frame(pwm, clock, frame)
+            time.sleep(0.35)
+
+
+def run(args):
+    model = Path("/proc/device-tree/model").read_text().rstrip("\0")
+    if not model.startswith("Raspberry Pi 4 Model B"):
+        raise RuntimeError("this diagnostic supports Raspberry Pi 4 Model B only")
+    tree = Path("/proc/device-tree")
+    if not any(tree.rglob("sj201-rev10-pwm-fan@0")):
+        raise RuntimeError("the SJ201 R10 PWM fan overlay is not active")
+
+    with ExitStack() as stack:
+        lock = stack.enter_context(open("/run/sj201-r10-ring-test.lock", "a"))
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        clock = stack.enter_context(register_page("/dev/mem", CM_BASE, writable=False))
+        pwm = stack.enter_context(register_page("/dev/mem", PWM_BASE))
+        gpio = stack.enter_context(register_page("/dev/gpiomem"))
+        if not clock_ready(clock):
+            raise RuntimeError("PWM clock is outside the supported rate. Check the R10 fan overlay and disable onboard analog audio.")
+        if pwm[REG_CTL] & ENABLE or (pwm[REG_CTL] >> 8) & FIFO:
+            raise RuntimeError("PWM channel 1 or the shared FIFO is busy. Stop the existing ring controller first.")
+
+        pin_mask = 7 << LED_PIN_SHIFT
+        original_pin = gpio[GPIO_FSEL1] & pin_mask
+        original_channel = pwm[REG_CTL] & CHANNEL_MASK
+        original_range = pwm[REG_RNG1]
+        gpio[GPIO_FSEL1] = (gpio[GPIO_FSEL1] & ~pin_mask) | (GPIO_ALT0 << LED_PIN_SHIFT)
+        try:
+            show_pattern(pwm, clock, args)
+        finally:
+            try:
+                if args.pattern != "off" and clock_ready(clock):
+                    send_frame(pwm, clock, [OFF] * LED_COUNT)
+            finally:
+                set_channel(pwm, 0)
+                pwm[REG_RNG1] = original_range
+                set_channel(pwm, original_channel)
+                gpio[GPIO_FSEL1] = (gpio[GPIO_FSEL1] & ~pin_mask) | original_pin
+
+
+def interrupt(_signum, _frame):
+    raise KeyboardInterrupt
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("pattern", choices=("walk", "solid", "off"))
+    parser.add_argument("--colour", choices=COLOURS, default="white")
+    args = parser.parse_args()
+    signal.signal(signal.SIGTERM, interrupt)
+    try:
+        run(args)
+    except KeyboardInterrupt:
+        return 130
+    except (OSError, RuntimeError) as exc:
+        print(f"sj201-r10-ring-test: {exc}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

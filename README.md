@@ -13,10 +13,6 @@ Thalovant maintains Linux board support for the SJ201 audio board in the Mycroft
 
 [Thalovant](https://thalovant.com/) · [Thalovant Docs](https://docs.thalovant.com/) · [Thalovant Journal](https://journal.thalovant.com/)
 
-## Why this repository exists
-
-[OpenVoiceOS VocalFusionDriver](https://github.com/OpenVoiceOS/VocalFusionDriver) is the upstream driver. Thalovant maintains this downstream repository for the Mycroft Mark II because our kernel compatibility changes, DKMS packaging, device tree overlays, and standalone R10 LED diagnostic need to be built and checked together. It gives Mark II owners one place to find the board support Thalovant maintains and validates.
-
 ## Mark II demo
 
 [![Watch the Thalovant Mark II demo on YouTube](https://thalovant.com/assets/thalovant-mark-ii-local-voice-video.jpg)](https://www.youtube.com/watch?v=acNXUKS4DiY)
@@ -33,6 +29,40 @@ On a Mycroft Mark II with an SJ201 R10 and Raspberry Pi 4 Model B Rev 1.5, Thalo
 - [Mycroft AI Mark II hardware designs](https://github.com/MycroftAI/hardware-mycroft-mark-II) — Mark II and SJ201 hardware reference.
 - [Mycroft AI Mark II hardware testing](https://github.com/MycroftAI/mark-ii-hardware-testing) — upstream board bring-up and hardware testing resources.
 
-## Release status
+## Why this repository exists
 
-This preview contains project documentation. Source and Debian packages are pending redistribution clearance.
+[OpenVoiceOS VocalFusionDriver](https://github.com/OpenVoiceOS/VocalFusionDriver) is the upstream driver this work builds on. Thalovant maintains this downstream repository for the Mycroft Mark II because the work here spans several pieces that need to be built and checked together: kernel compatibility updates, DKMS packaging, SJ201 device tree overlays, and a standalone R10 LED ring diagnostic. This gives Mark II owners one place to find the board support Thalovant maintains and validates, while preserving attribution to OpenVoiceOS and Mycroft AI.
+
+## Code scope
+
+- VocalFusion Linux sound card driver, DKMS packaging, and audio overlays for Raspberry Pi 4 and 5.
+- Standalone 12-LED diagnostic and the R10 PWM fan overlay it needs on Raspberry Pi 4 Model B.
+
+The DKMS package installs the driver and overlays. Run the LED diagnostic directly from this checkout. Use the appropriate stock device software and firmware for full board initialization.
+
+## Build
+
+With matching Linux kernel headers and the device tree compiler installed:
+
+```sh
+make module
+make dtbos
+```
+
+On Debian, the package build also requires debhelper and DKMS:
+
+```sh
+dpkg-buildpackage -us -uc -b
+```
+
+## R10 LED ring diagnostic
+
+On a Raspberry Pi 4 Model B with the SJ201 R10, load the R10 PWM fan overlay and disable onboard analog audio. Stop any other ring controller before running the diagnostic and restore it afterwards.
+
+```sh
+sudo userspace/bin/sj201-r10-ring-test walk
+sudo userspace/bin/sj201-r10-ring-test solid --colour blue
+sudo userspace/bin/sj201-r10-ring-test off
+```
+
+See [LICENSE](LICENSE) for upstream attribution and redistribution status.

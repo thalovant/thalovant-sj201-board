@@ -1,0 +1,29 @@
+name: Build and inspect DKMS package
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y debhelper device-tree-compiler dkms
+      - name: Build binary package
+        run: dpkg-buildpackage -us -uc -b
+      - name: Verify and list package contents
+        run: |
+          version=$(dpkg-parsechangelog --show-field Version)
+          package="../vocalfusion-soundcard-dkms_${version}_all.deb"
+          python3 debian/check-package.py "$package"
+          dpkg-deb --info "$package"
+          dpkg-deb --contents "$package"
+          sha256sum "$package"

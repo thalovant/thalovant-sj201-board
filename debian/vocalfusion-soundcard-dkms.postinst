@@ -1,0 +1,37 @@
+#!/bin/sh
+set -e
+DKMS_NAME=vocalfusion-soundcard
+DKMS_VERSION=0.0.3
+OVERLAY_SOURCE_DIR=/usr/share/vocalfusion-soundcard/overlays
+DKMS_SOURCE_DIR=/usr/src/${DKMS_NAME}-${DKMS_VERSION}
+
+install_overlays() {
+  for overlay_dir in /boot/firmware/overlays /boot/overlays; do
+    [ -d "$overlay_dir" ] || continue
+    [ -d "$OVERLAY_SOURCE_DIR" ] || continue
+
+    for overlay in "$OVERLAY_SOURCE_DIR"/*.dtbo; do
+      [ -e "$overlay" ] || continue
+      install -m 0644 "$overlay" "$overlay_dir/$(basename "$overlay")"
+    done
+  done
+}
+
+case "$1" in
+  configure)
+    # Overlays first: the DKMS build below runs under `set -e` and fails on a
+    # kernel without headers, and the board must still boot with its overlays
+    # (the old module, or none) rather than with neither.
+    install_overlays
+    if [ -x /usr/lib/dkms/common.postinst ]; then
+      /usr/lib/dkms/common.postinst $DKMS_NAME $DKMS_VERSION $DKMS_SOURCE_DIR "" $2
+    else
+      echo "ERROR: DKMS version is too old and $DKMS_NAME was not"
+      echo "built with legacy DKMS support."
+      echo "You must either rebuild $DKMS_NAME with legacy postinst"
+      echo "support or upgrade DKMS to a more current version."
+      exit 1
+    fi
+  ;;
+esac
+exit 0

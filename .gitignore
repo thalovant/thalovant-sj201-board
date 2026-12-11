@@ -1,0 +1,14 @@
+/build/
+/driver/*.o
+/driver/.*.o
+/driver/*.ko
+/driver/.*.cmd
+/driver/*.mod*
+/driver/Module.symvers
+/driver/modules.order
+/debian/.debhelper/
+/debian/debhelper-build-stamp
+/debian/vocalfusion-soundcard-dkms/
+/debian/*.debhelper.*
+/debian/*.substvars
+/debian/files

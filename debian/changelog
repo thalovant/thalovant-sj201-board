@@ -1,0 +1,5 @@
+vocalfusion-soundcard-dkms (0.1.35~preview1) unstable; urgency=medium
+
+  * Prepare the SJ201 sound card driver and overlay source for standalone distribution.
+
+ -- Thalovant <support@thalovant.com>  Fri, 11 Dec 2026 10:00:00 -0500

@@ -1,0 +1,36 @@
+Thalovant SJ201 — component licensing
+
+Linux sound card module
+
+The SJ201 sound card module in driver/vocalfusion-soundcard.c is derived
+from OpenVoiceOS VocalFusionDriver. The source contains the kernel
+loader declaration MODULE_LICENSE("GPL v2") and retains the original
+author and conversion credits. That declaration does not establish
+the exact terms of the source license. An upstream source license was
+not located. COPYING.GPL-2.0 contains the GNU GPL version 2 text for
+reference; its inclusion does not resolve the upstream license.
+Upstream: https://github.com/OpenVoiceOS/VocalFusionDriver
+Open license request: https://github.com/OpenVoiceOS/VocalFusionDriver/issues/13
+
+Mark II hardware references
+
+Mycroft AI's Mark II hardware designs and hardware testing scripts are
+upstream references. Consult each upstream repository for its own terms:
+https://github.com/MycroftAI/hardware-mycroft-mark-II
+https://github.com/MycroftAI/mark-ii-hardware-testing
+
+Device tree overlays and userspace
+
+The common audio overlays trace back to work by Bohdan Buinich. The
+original R10 fan overlay additions are credited to Peter
+Steenbergen. Later revisions and board utilities include work by
+Gaëtan Trellu and Thalovant. Attribution is not a grant of redistribution
+rights. No explicit redistribution terms for the overlays or retained
+LED diagnostic were found in the source snapshot.
+
+Scope
+
+This notice records provenance and the module's loader declaration.
+It does not grant a software license or permission to redistribute
+the source or packages.
+The Thalovant name and logo are outside the software license.
