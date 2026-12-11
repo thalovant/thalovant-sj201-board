@@ -1,0 +1,52 @@
+/* SJ201 button wiring reference: OpenVoiceOS/VocalFusionDriver. */
+/dts-v1/;
+/plugin/;
+
+/ {
+    compatible = "brcm,bcm2711";
+};
+
+&gpio {
+    sj201_button_pins: sj201-button-pins {
+        brcm,pins = <22 23 24 25>;
+        brcm,function = <0>; /* Input */
+        brcm,pull = <0>; /* Board supplies the bias. */
+    };
+};
+
+&{/} {
+    sj201-keys {
+        compatible = "gpio-keys";
+        label = "SJ201 Buttons";
+        pinctrl-names = "default";
+        pinctrl-0 = <&sj201_button_pins>;
+
+        key-volume-up {
+            label = "Volume Up";
+            gpios = <&gpio 22 1>; /* Active low */
+            linux,code = <115>; /* KEY_VOLUMEUP */
+            debounce-interval = <50>;
+        };
+
+        key-volume-down {
+            label = "Volume Down";
+            gpios = <&gpio 23 1>; /* Active low */
+            linux,code = <114>; /* KEY_VOLUMEDOWN */
+            debounce-interval = <50>;
+        };
+
+        key-voice-command {
+            label = "Voice Command";
+            gpios = <&gpio 24 1>; /* Active low */
+            linux,code = <582>; /* KEY_VOICECOMMAND */
+            debounce-interval = <50>;
+        };
+
+        key-microphone-mute {
+            label = "Microphone Mute";
+            gpios = <&gpio 25 0>; /* Active high */
+            linux,code = <248>; /* KEY_MICMUTE */
+            debounce-interval = <50>;
+        };
+    };
+};
