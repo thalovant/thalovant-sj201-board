@@ -27,3 +27,6 @@ override_dh_auto_clean:
 override_dh_auto_build:
 	$(MAKE) dtbos
 override_dh_auto_install:
+
+override_dh_compress:
+	dh_compress -XCOPYING.GPL-2.0
