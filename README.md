@@ -25,6 +25,8 @@ Read the Journal story [Twelve lights on the workbench](https://journal.thalovan
 
 ## SJ201 R10 validation
 
+Built and tested on **Raspberry Pi OS Lite (Trixie, 64-bit)**.
+
 On a Mycroft Mark II with an SJ201 R10 and Raspberry Pi 4 Model B Rev 1.5, Thalovant ran its standalone ring diagnostic through a 12-LED walk, solid red, green and blue, and off. Each command completed successfully.
 
 ## Upstream projects
