@@ -2,14 +2,17 @@
 set -e
 DKMS_NAME=vocalfusion-soundcard
 DKMS_VERSION=0.0.3
-OVERLAYS="sj201.dtbo sj201-pi5.dtbo sj201-rev10-pwm-fan-overlay.dtbo"
+OVERLAY_SOURCE_DIR=/usr/share/vocalfusion-soundcard/overlays
 
 remove_overlays() {
+  [ -d "$OVERLAY_SOURCE_DIR" ] || return 0
+
   for overlay_dir in /boot/firmware/overlays /boot/overlays; do
     [ -d "$overlay_dir" ] || continue
 
-    for overlay in $OVERLAYS; do
-      rm -f "$overlay_dir/$overlay"
+    for overlay in "$OVERLAY_SOURCE_DIR"/*.dtbo; do
+      [ -f "$overlay" ] || continue
+      rm -f "$overlay_dir/${overlay##*/}"
     done
   done
 }
