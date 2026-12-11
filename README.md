@@ -9,9 +9,13 @@
 
 # Thalovant SJ201 for Mycroft Mark II
 
+[![Package build](https://github.com/thalovant/thalovant-sj201-board/actions/workflows/package-review.yml/badge.svg)](https://github.com/thalovant/thalovant-sj201-board/actions/workflows/package-review.yml) [![Release](https://img.shields.io/github/v/release/thalovant/thalovant-sj201-board)](https://github.com/thalovant/thalovant-sj201-board/releases/latest) [![Licence](https://img.shields.io/badge/licence-see%20notice-5c6bc0)](LICENSE) [![Docs](https://img.shields.io/badge/docs-docs.thalovant.com-5c6bc0)](https://docs.thalovant.com/)
+
 Thalovant maintains Linux board support for the SJ201 audio board in the Mycroft Mark II. The work builds on OpenVoiceOS’s VocalFusionDriver and Mycroft AI’s Mark II hardware designs and bring-up tools.
 
 [Thalovant](https://thalovant.com/) · [Thalovant Docs](https://docs.thalovant.com/) · [Thalovant Journal](https://journal.thalovant.com/)
+
+Read the Journal story [Twelve lights on the workbench](https://journal.thalovant.com/sj201-board/) for the LED ring test, Thalovant’s upstream VocalFusion contributions, and why this board has its own repository.
 
 ## Mark II demo
 
