@@ -40,6 +40,7 @@ On a Mycroft Mark II with an SJ201 R10 and Raspberry Pi 4 Model B Rev 1.5, Thalo
 ## Code scope
 
 - VocalFusion Linux sound card driver, DKMS packaging, and audio overlays for Raspberry Pi 4 and 5.
+- Optional GPIO button overlays for Raspberry Pi 4 and 5.
 - Standalone 12-LED diagnostic and the R10 PWM fan overlay it needs on Raspberry Pi 4 Model B.
 
 The DKMS package installs the driver and overlays. Run the LED diagnostic directly from this checkout. Use the appropriate stock device software and firmware for full board initialization.
@@ -58,6 +59,19 @@ On Debian, the package build also requires debhelper and DKMS:
 ```sh
 dpkg-buildpackage -us -uc -b
 ```
+
+## Mark II buttons
+
+The package includes optional overlays for volume up, volume down, voice command, and the microphone mute switch. Add one overlay line to the Pi's boot configuration (typically `/boot/firmware/config.txt` on Raspberry Pi OS):
+
+| Raspberry Pi | Boot configuration line |
+| --- | --- |
+| Pi 4 | `dtoverlay=sj201-buttons-overlay` |
+| Pi 5 | `dtoverlay=sj201-buttons-overlay-pi5` |
+
+If a button overlay is already enabled, keep a single button overlay entry for your Pi. After reboot, select **SJ201 Buttons** in `sudo evtest` and check for `KEY_VOLUMEUP`, `KEY_VOLUMEDOWN`, `KEY_VOICECOMMAND`, and `KEY_MICMUTE`. Applications can subscribe to these standard Linux input events to implement actions.
+
+The GPIO mapping follows the [OpenVoiceOS Pi 4](https://github.com/OpenVoiceOS/VocalFusionDriver/blob/main/sj201-buttons-overlay.dts) and [Pi 5](https://github.com/OpenVoiceOS/VocalFusionDriver/blob/main/sj201-buttons-overlay-pi5.dts) board references.
 
 ## R10 LED ring diagnostic
 
